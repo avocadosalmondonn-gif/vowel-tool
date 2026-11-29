@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#F8F3EA">
+<title>母音変換</title>
+<style>
+/* 母音変換 — 生成り × 深紫 × 控えめな金。外部ファイル・外部通信なし */
+:root{
+  --bg:#F8F3EA;--card:#FFFCF8;--ink:#472653;--line:#CDBBD2;--sub:#796982;--gold:#B58E49;--lav:#EDE3F4;--err:#B84249;
+  --c-a:#B84249;--c-i:#408637;--c-u:#7C409A;--c-e:#A47524;--c-o:#2D61AB;--c-n:#76617E;
+  --font:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","YuGothic",Meiryo,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--font);overflow-x:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:not-allowed}
+:focus{outline:none}
+:focus-visible{outline:3px solid #9B78B0;outline-offset:2px;border-radius:12px}
+.app{max-width:640px;margin:0 auto;padding:calc(22px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ヘッダー */
+.hdr{display:flex;align-items:center;min-height:44px}
+.logo{width:44px;height:44px;flex:none;display:block}
+.hdr h1{margin:0 0 0 12px;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:.02em;flex:1}
+.iconbtn{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;background:none;border-radius:12px;color:var(--ink)}
+.iconbtn svg{width:26px;height:26px}
+
+/* タブ */
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:24px;border:1.5px solid var(--ink);border-radius:14px;background:var(--card)}
+.tab{position:relative;min-height:48px;border:0;background:none;font-size:16px;font-weight:700;padding:8px 4px;line-height:1.3}
+.tab+.tab{border-left:1px solid var(--ink)}
+.tab:first-child{border-radius:12px 0 0 12px}.tab:last-child{border-radius:0 12px 12px 0}
+.tab[aria-selected=true]{background:var(--ink);color:var(--card)}
+.tab[aria-selected=true]::before,.tab[aria-selected=true]::after{content:"";position:absolute;top:-13px;width:15px;height:15px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 15'%3E%3Cpath d='M1 15C2.5 9 2.2 4.5 3.2 0.6C5.5 4.6 9.5 8.6 14.5 15Z' fill='%23472653'/%3E%3C/svg%3E")}
+.tab[aria-selected=true]::before{left:12px}
+.tab[aria-selected=true]::after{right:12px;transform:scaleX(-1)}
+.tab .cnt{display:inline-block;margin-left:4px;min-width:20px;padding:0 6px;border-radius:10px;background:var(--err);color:#fff;font-size:12px;line-height:20px;vertical-align:2px}
+
+/* 共通の行・カード */
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin-top:16px;padding:8px 14px 8px 18px;border:1.5px solid var(--ink);border-radius:14px;background:var(--card);text-align:left}
+.row .t{font-weight:700;font-size:16px}
+.row .s{font-weight:700;font-size:15px;color:var(--gold);flex:1}
+.row .s.bad{color:var(--err)}
+.row .chev{width:22px;height:22px;flex:none}
+.card{margin-top:16px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:18px 18px 20px}
+.lbl{display:block;font-size:14px;font-weight:700;margin:18px 0 0}
+.help{margin:4px 0 0;font-size:14px;line-height:1.6;color:var(--sub)}
+.msg{margin:8px 0 0;font-size:14px;line-height:1.6;min-height:0}
+.msg.bad{color:var(--err)}.msg.ok{color:var(--ink)}
+
+/* 見出し行 */
+.heads{display:flex;align-items:center;gap:8px;margin-top:16px;flex-wrap:wrap}
+.heads .hl{font-weight:700;font-size:16px;margin-right:4px;flex:none}
+.heads .hb{flex:1 1 0;display:flex;gap:8px}
+.hbtn{flex:1 1 0;min-height:44px;min-width:44px;border:1.5px solid var(--ink);border-radius:12px;background:var(--card);font-weight:700;font-size:15px;padding:4px 6px;line-height:1.2}
+.hbtn.plus{flex:0 0 52px;font-size:24px;font-weight:400}
+.hint{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--sub)}
+
+/* ボタン */
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;margin-top:20px;border:0;border-radius:14px;background:var(--ink);color:var(--card);font-size:18px;font-weight:700;padding:8px 16px;line-height:1.3}
+.btn:disabled{background:#B9A8C0;color:#F4EEF6}
+.btn svg{width:30px;height:30px;flex:none}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:12px;border:1.5px solid var(--ink);border-radius:14px;background:var(--card);font-size:16px;font-weight:700;padding:8px 14px;line-height:1.3}
+.btn2.sm{width:auto;display:inline-flex;min-height:44px;margin-top:0}
+.btn2.danger{border-color:var(--err);color:var(--err)}
+.save{margin:16px 0 0;text-align:center;font-size:12px;line-height:18px;color:var(--sub)}
+
+/* 歌詞入力 */
+textarea.lyr{display:block;width:100%;min-height:240px;margin-top:10px;padding:14px 16px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-size:16px;line-height:1.75;resize:vertical}
+textarea.lyr:focus-visible{outline:3px solid #9B78B0;outline-offset:1px;border-color:var(--ink)}
+
+/* 結果カード */
+.res{margin-top:16px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:18px 18px 20px}
+.res .tag{display:inline-flex;align-items:center;min-height:28px;padding:0 14px;border:0;border-radius:14px;background:var(--gold);color:var(--card);font-weight:700;font-size:15px;line-height:1.2;margin-bottom:18px}
+.res .tag:not(:first-child){margin-top:10px}
+.pair{display:block;width:calc(100% + 12px);margin:0 -6px 24px;padding:0 6px;border:1.5px solid transparent;border-radius:10px;background:none;text-align:left}
+.pair:last-child{margin-bottom:0}
+.pair[aria-pressed=true]{background:var(--lav);border-color:#A98BBA}
+.vw{display:block;font-size:26px;line-height:34px;font-weight:700;letter-spacing:.04em;overflow-wrap:anywhere;word-break:break-all}
+.og{display:block;margin-top:4px;font-size:16px;line-height:24px;overflow-wrap:anywhere}
+.hide-og .og{display:none}
+.gap{height:8px}
+.v-a{color:var(--c-a)}.v-i{color:var(--c-i)}.v-u{color:var(--c-u)}.v-e{color:var(--c-e)}.v-o{color:var(--c-o)}.v-n{color:var(--c-n)}
+.mono .vw span{color:var(--ink)}
+.empty{text-align:center;padding:8px 0}
+.empty p{margin:0 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0 4px}
+.chip{display:inline-block;padding:2px 10px;border:1.5px solid var(--err);border-radius:10px;color:var(--err);font-size:15px}
+
+/* 設定パネル */
+.set{margin-top:16px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:0 18px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:6px 0;font-weight:700;font-size:16px;cursor:pointer}
+.srow+.srow{border-top:1px solid var(--line)}
+.tg{position:relative;flex:none;display:inline-flex;align-items:center;width:68px;height:32px;padding:0 3px;border:1.5px solid var(--ink);border-radius:16px;background:var(--card)}
+.tg::before{content:"";position:absolute;inset:-7px -4px}
+.tg .tt{position:absolute;font-size:13px;font-weight:700;line-height:1}
+.tg .kn{position:absolute;width:24px;height:24px;border-radius:50%;background:var(--lav);display:grid;place-items:center;transition:left .15s}
+.tg .kn svg{width:18px;height:18px}
+.tg[aria-checked=true]{background:var(--ink);color:var(--card)}
+.tg[aria-checked=true] .tt{left:8px}.tg[aria-checked=true] .kn{left:38px;background:#FFF8EE}
+.tg[aria-checked=false] .tt{right:8px}.tg[aria-checked=false] .kn{left:3px}
+.tg[aria-checked=false] .kn svg{opacity:.55}
+
+/* 色ボタン */
+.cols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:12px}
+.cb{min-height:48px;border:1.5px solid var(--ink);border-radius:12px;background:var(--card);font-size:26px;font-weight:700;line-height:1;padding:6px 0}
+
+/* 読みを入力 */
+.prog{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bar{height:6px;border-radius:3px;background:var(--lav);margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);border-radius:3px}
+.items{list-style:none;margin:12px 0 0;padding:0}
+.it{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center;padding:12px 14px;margin-top:10px;background:var(--card);border:1.5px solid var(--line);border-radius:14px}
+.it .kj{min-width:52px;padding:4px 8px;border-radius:10px;background:var(--lav);font-size:22px;font-weight:700;text-align:center;line-height:1.3;overflow-wrap:anywhere}
+.it input{width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-size:16px}
+.it input:focus-visible{outline:3px solid #9B78B0;outline-offset:1px;border-color:var(--ink)}
+.it .ctx{grid-column:1/-1;font-size:13px;line-height:1.6;color:var(--sub);overflow-wrap:anywhere}
+.it .ctx mark{background:none;color:var(--ink);font-weight:700;text-decoration:underline 2px var(--gold);text-underline-offset:3px}
+.it .st{grid-column:1/-1;font-size:13px;font-weight:700;line-height:1.4}
+.it.miss{border-color:var(--err)}
+.it.miss input{border-color:var(--err);background:#FFF6F5}
+.it.miss .st{color:var(--err)}
+.it.ok .st{color:var(--gold)}
+.it.opt .st{color:var(--sub)}
+.pv{font-size:16px;line-height:2;overflow-wrap:anywhere;white-space:pre-wrap}
+.pv .rd{color:var(--gold);font-size:13px}
+.pv .mx{display:inline;padding:1px 4px;border:1.5px dashed var(--err);border-radius:6px;background:#FFF1F0;color:var(--err);font-weight:700;font-size:16px;line-height:1.6}
+.pv .hd{color:var(--gold);font-weight:700}
+
+/* シート(ページ内パネル) */
+.ov{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(47,25,58,.38)}
+.ov[hidden]{display:none}
+.sheet{width:100%;max-width:640px;max-height:88vh;max-height:88dvh;overflow-y:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:20px max(18px,env(safe-area-inset-left)) calc(20px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 4px;font-size:19px;line-height:1.4}
+.sheet .acts{display:flex;gap:10px;margin-top:18px}
+.sheet .acts>*{flex:1;margin-top:0}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.field{display:flex;gap:8px;margin-top:10px}
+.field input[type=text]{flex:1;min-height:48px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-size:16px}
+.field input[aria-invalid=true]{border-color:var(--err)}
+.swatch{width:56px;min-height:48px;flex:none;padding:4px;border:1.5px solid var(--ink);border-radius:12px;background:var(--card)}
+.big{margin-top:12px;padding:14px 16px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);font-size:34px;line-height:1.2;font-weight:700;text-align:center}
+.pres{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:12px}
+.pres button{min-height:44px;border:1.5px solid rgba(71,38,83,.25);border-radius:12px}
+.pres button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.lines{list-style:none;margin:12px 0 0;padding:0}
+.lines button{display:block;width:100%;min-height:48px;margin-top:8px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);text-align:left;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.lines .no{color:var(--sub);font-size:12px;margin-right:8px}
+textarea.fb{width:100%;min-height:160px;margin-top:10px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-size:16px;line-height:1.6}
+
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:30;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 18px;border-radius:14px;background:var(--ink);color:var(--card);font-size:15px;font-weight:700;line-height:1.4;text-align:center}
+.toast[hidden]{display:none}
+
+@media (max-width:359px){
+  .cols{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pres{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (max-width:340px){
+  .heads .hl{flex-basis:100%}
+  .res,.card{padding:16px}
+  .vw{font-size:22px;line-height:30px}
+  .tab{font-size:15px}
+}
+@media (prefers-reduced-motion:reduce){.tg .kn{transition:none}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="hdr">
+    <svg class="logo" viewBox="0 0 44 44" aria-hidden="true">
+      <circle cx="26" cy="21" r="16" fill="#C29A58"/>
+      <g fill="#FFF8EE">
+        <ellipse cx="29.6" cy="30.4" rx="5.6" ry="4.1"/>
+        <circle cx="24.6" cy="28.4" r="3.1"/>
+        <ellipse cx="23.4" cy="22.2" rx="1.15" ry="3.9" transform="rotate(-12 23.4 22.2)"/>
+        <ellipse cx="25.9" cy="22.1" rx="1.15" ry="3.9" transform="rotate(9 25.9 22.1)"/>
+        <circle cx="35.3" cy="30" r="1.4"/>
+      </g>
+      <g stroke-linecap="round" fill="none">
+        <path d="M2 14H15" stroke="#9E86AE" stroke-width="2.6"/>
+        <path d="M5 20.5H19" stroke="#472653" stroke-width="2.8"/>
+        <path d="M1.5 27H13" stroke="#9E86AE" stroke-width="2.6"/>
+        <path d="M33 9.5H43" stroke="#472653" stroke-width="2.6"/>
+      </g>
+    </svg>
+    <h1>母音変換</h1>
+    <button class="iconbtn" id="gear" type="button" aria-label="表示設定を開く">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><path id="gearPath" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    </button>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="画面の切り替え">
+    <button class="tab" role="tab" id="t-lyr" aria-controls="p-lyr" data-tab="lyr" type="button">歌詞入力</button>
+    <button class="tab" role="tab" id="t-rd" aria-controls="p-rd" data-tab="rd" type="button">読みを入力</button>
+    <button class="tab" role="tab" id="t-pr" aria-controls="p-pr" data-tab="pr" type="button">練習する</button>
+  </nav>
+
+  <!-- 歌詞入力 -->
+  <section id="p-lyr" role="tabpanel" aria-labelledby="t-lyr" hidden>
+    <div class="card">
+      <label for="lyr" style="font-weight:700;font-size:16px">歌詞</label>
+      <p class="help">歌詞を貼り付けてください。漢字の読みは「漢字(よみ)」の形で入ります。</p>
+      <textarea id="lyr" class="lyr" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="ここに歌詞を貼り付け"></textarea>
+    </div>
+    <div class="heads" data-heads>
+      <span class="hl">見出し</span>
+      <span class="hb"><button class="hbtn" type="button" data-h="Aメロ">Aメロ</button><button class="hbtn" type="button" data-h="Bメロ">Bメロ</button><button class="hbtn" type="button" data-h="サビ">サビ</button><button class="hbtn plus" type="button" data-h="+" aria-label="ほかの見出しを追加">＋</button></span>
+    </div>
+    <p class="hint">カーソルのある行の前に見出しが入ります。</p>
+    <button class="btn2" id="insParen" type="button">漢字に( )を挿入</button>
+    <p class="msg" id="insMsg" role="status" aria-live="polite"></p>
+    <button class="btn" id="toRead" type="button">読みを入力する<svg viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <p class="msg bad" id="lyrMsg" role="status" aria-live="polite"></p>
+  </section>
+
+  <!-- 読みを入力 -->
+  <section id="p-rd" role="tabpanel" aria-labelledby="t-rd" hidden>
+    <div class="card" id="rdHead"></div>
+    <ul class="items" id="items"></ul>
+    <button class="btn2" id="nextMiss" type="button">次の未入力へ</button>
+    <div class="card">
+      <span style="font-weight:700">原文の確認</span>
+      <p class="help" style="margin-bottom:8px">赤い点線は読みが未入力の場所です。タップするとその欄へ移動します。</p>
+      <div class="pv" id="pv"></div>
+    </div>
+    <button class="btn" id="toPractice" type="button">母音に変換<svg viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <p class="msg bad" id="rdMsg" role="status" aria-live="polite"></p>
+  </section>
+
+  <!-- 練習する -->
+  <section id="p-pr" role="tabpanel" aria-labelledby="t-pr" hidden>
+    <button class="row" id="stRow" type="button">
+      <span class="t">歌詞と読み</span><span class="s" id="stTxt">確認済み</span>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="heads" data-heads>
+      <span class="hl">見出し</span>
+      <span class="hb"><button class="hbtn" type="button" data-h="Aメロ">Aメロ</button><button class="hbtn" type="button" data-h="Bメロ">Bメロ</button><button class="hbtn" type="button" data-h="サビ">サビ</button><button class="hbtn plus" type="button" data-h="+" aria-label="ほかの見出しを追加">＋</button></span>
+    </div>
+    <p class="hint" id="selHint">行をタップして選ぶと、その行の前に見出しが入ります。</p>
+    <div class="res" id="res" aria-live="off"></div>
+    <div class="set">
+      <div class="srow" data-row="showOrig"><span id="l-orig">元の歌詞</span><button class="tg" type="button" role="switch" data-key="showOrig" aria-labelledby="l-orig"></button></div>
+      <div class="srow" data-row="colorOn"><span id="l-col">母音の色</span><button class="tg" type="button" role="switch" data-key="colorOn" aria-labelledby="l-col"></button></div>
+    </div>
+    <span class="lbl" id="l-cols">色を変更</span>
+    <div class="cols" data-cols role="group" aria-labelledby="l-cols"></div>
+    <button class="btn" id="copy" type="button">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3.5" y="3.5" width="15" height="15" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="9.5" y="9.5" width="15" height="15" rx="3.5" fill="#472653" stroke="currentColor" stroke-width="2.2"/><path d="M23.5 27.5c3 0 5-1.6 6-4.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M27 22.4l2.7.3.3 2.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      変換結果をコピー
+    </button>
+  </section>
+
+  <p class="save" id="save" role="status" aria-live="polite"></p>
+</div>
+
+<div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+{
+/* ========== 定数 ========== */
+const KEY = 'maou-vowel-tool:v1';
+const DEF_COLORS = {a:'#B84249',i:'#408637',u:'#7C409A',e:'#A47524',o:'#2D61AB',n:'#76617E'};
+const VLIST = [['a','あ'],['i','い'],['u','う'],['e','え'],['o','お'],['n','ん']];
+const VCH = {a:'あ',i:'い',u:'う',e:'え',o:'お',n:'ん'};
+const KANJI = '[\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF\\u{20000}-\\u{2FA1F}々〆〇ヶ]';
+const RE_TOK = new RegExp('(' + KANJI + '+)(?:([(（])([^()（）\\n]*)([)）]))?|([A-Za-z][A-Za-z\'’]*)([(（])([^()（）\\n]*)([)）])', 'gu');
+const RE_INS = new RegExp('(' + KANJI + '+)(?!' + KANJI + '|[(（])', 'gu');
+const RE_HEAD = /^\s*【([^【】\n]+)】\s*$/;
+const RE_READ_OK = /^[ぁ-ゖゝゞァ-ヺーヽヾｦ-ﾟ\s　]*$/;
+const RE_KANA_ONLY = /^[ぁ-ゖァ-ヺーｦ-ﾟ\s　]*$/;
+const PRESETS = ['#B84249','#408637','#7C409A','#A47524','#2D61AB','#76617E','#D0603A','#2E8A86','#C0457E','#5A6E1E','#1F3F7A','#472653'];
+
+/* ========== かな → 母音 ========== */
+const V = {};
+[['a','あかがさざただなはばぱまやらわゔぁ'],['i','いきぎしじちぢにひびぴみりゐ'],['u','うくぐすずつづぬふぶぷむゆるゔ'],['e','えけげせぜてでねへべぺめれゑ'],['o','おこごそぞとどのほぼぽもよろを']]
+  .forEach(([v,s]) => { for (const c of s) if (!(c in V)) V[c] = v; });
+V['ゔ'] = 'u';
+const SMALL = {'ぁ':'a','ぃ':'i','ぅ':'u','ぇ':'e','ぉ':'o','ゃ':'a','ゅ':'u','ょ':'o','ゎ':'a','ゕ':'a','ゖ':'e'};
+const KX = {'ヷ':'a','ヸ':'i','ヹ':'e','ヺ':'o'};
+function toHira(ch){
+  const c = ch.codePointAt(0);
+  if (c >= 0x30A1 && c <= 0x30F6) return String.fromCodePoint(c - 0x60);
+  return ch;
+}
+function normKana(s){
+  return s.normalize('NFC').replace(/[｡-ﾟ]+/g, m => m.normalize('NFKC'));
+}
+/* 文字列 → [{ch, v}] v は a/i/u/e/o/n または '' */
+function toVowels(src){
+  const s = normKana(src);
+  const out = [];
+  let last = -1;
+  for (const ch of s){
+    if (KX[ch]){ out.push({ch:VCH[KX[ch]], v:KX[ch]}); last = out.length - 1; continue; }
+    const h = toHira(ch);
+    if (SMALL[h]){
+      const v = SMALL[h];
+      if (last >= 0){ out[last] = {ch:VCH[v], v}; }
+      else { out.push({ch:VCH[v], v}); last = out.length - 1; }
+    } else if (h === 'ん'){ out.push({ch:'ん', v:'n'}); last = -1; }
+    else if (h === 'っ'){ out.push({ch:'っ', v:''}); last = -1; }
+    else if (ch === 'ー'){ out.push({ch:'ー', v:''}); last = -1; }
+    else if ('ゝゞヽヾ'.includes(ch)){
+      let p = out.length - 1; while (p >= 0 && !'aiueo'.includes(out[p].v || 'x')) p--;
+      if (p >= 0){ out.push({ch:out[p].ch, v:out[p].v}); last = out.length - 1; } else { out.push({ch, v:''}); last = -1; }
+    }
+    else if (V[h]){ out.push({ch:VCH[V[h]], v:V[h]}); last = out.length - 1; }
+    else { out.push({ch, v:''}); last = -1; }
+  }
+  return out;
+}
+const vowelText = s => toVowels(s).map(x => x.ch).join('');
+
+/* ========== 解析 ========== */
+function parseDoc(text){
+  const lines = [], items = [];
+  let pos = 0;
+  text.split('\n').forEach((raw, k) => {
+    const start = pos; pos += raw.length + 1;
+    const hm = raw.match(RE_HEAD);
+    if (hm){ lines.push({type:'heading', label:hm[1].trim(), k}); return; }
+    if (raw.trim() === ''){ lines.push({type:'empty', k, raw}); return; }
+    const toks = []; let last = 0, orig = '';
+    RE_TOK.lastIndex = 0; let m;
+    while ((m = RE_TOK.exec(raw))){
+      if (m.index > last){ const s = raw.slice(last, m.index); toks.push({t:'txt', s}); orig += s; }
+      if (m[1] !== undefined){
+        const base = m[1], o0 = orig.length; orig += base;
+        if (m[2] !== undefined){
+          const rs = start + m.index + base.length + 1, rd = m[3];
+          const st = rd.trim() === '' ? 'empty' : (RE_READ_OK.test(rd) ? 'ok' : 'invalid');
+          const it = {i:items.length, kind:'kanji', base, reading:rd, status:st, k, rs, re:rs + rd.length, o0, o1:orig.length};
+          items.push(it); toks.push({t:'ruby', it});
+        } else {
+          const it = {i:items.length, kind:'kanji', base, reading:'', status:'empty', bare:true, k, ins:start + m.index + base.length, o0, o1:orig.length};
+          items.push(it); toks.push({t:'ruby', it});
+        }
+      } else {
+        const base = m[5], rd = m[7];
+        if (RE_KANA_ONLY.test(rd)){
+          const o0 = orig.length; orig += base;
+          const rs = start + m.index + base.length + 1;
+          const it = {i:items.length, kind:'alpha', base, reading:rd, status:rd.trim() === '' ? 'optional' : 'ok', k, rs, re:rs + rd.length, o0, o1:orig.length};
+          items.push(it); toks.push({t:'ruby', it});
+        } else { toks.push({t:'txt', s:m[0]}); orig += m[0]; }
+      }
+      last = RE_TOK.lastIndex;
+    }
+    if (last < raw.length){ const s = raw.slice(last); toks.push({t:'txt', s}); orig += s; }
+    lines.push({type:'text', k, toks, orig});
+    toks.forEach(t => { if (t.t === 'ruby') t.it.line = orig; });
+  });
+  const need = items.filter(x => x.kind === 'kanji');
+  const missing = need.filter(x => x.status !== 'ok');
+  const hasText = lines.some(l => l.type === 'text');
+  return {lines, items, need, missing, hasText};
+}
+function lineVowels(l){
+  let ph = '';
+  for (const t of l.toks){
+    if (t.t === 'txt') ph += t.s;
+    else if (t.it.kind === 'kanji') ph += t.it.reading.replace(/[\s　]/g, '');
+    else ph += t.it.reading.trim() === '' ? t.it.base : t.it.reading.replace(/[\s　]/g, '');
+  }
+  return toVowels(ph);
+}
+function insertParens(text){
+  let n = 0;
+  const out = text.split('\n').map(l => RE_HEAD.test(l) ? l : l.replace(RE_INS, (m0) => { n++; return m0 + '()'; })).join('\n');
+  return {text:out, n};
+}
+function buildCopy(doc, showOrig){
+  const out = [];
+  for (const l of doc.lines){
+    if (l.type === 'heading') out.push('【' + l.label + '】');
+    else if (l.type === 'empty') out.push('');
+    else { out.push(lineVowels(l).map(x => x.ch).join('')); if (showOrig) out.push(l.orig); }
+  }
+  return out.join('\n');
+}
+
+/* ========== 状態と保存 ========== */
+const S = {text:'', colors:{...DEF_COLORS}, showOrig:true, colorOn:true, tab:'lyr'};
+let storeOK = true, saveTimer = 0, sel = null, caret = null, booting = true;
+try {
+  const raw = localStorage.getItem(KEY);
+  if (raw){
+    const d = JSON.parse(raw);
+    if (d && d.v === 1){
+      if (typeof d.text === 'string') S.text = d.text;
+      if (d.colors) for (const [k] of VLIST) if (/^#[0-9A-F]{6}$/i.test(d.colors[k] || '')) S.colors[k] = d.colors[k].toUpperCase();
+      if (typeof d.showOrig === 'boolean') S.showOrig = d.showOrig;
+      if (typeof d.colorOn === 'boolean') S.colorOn = d.colorOn;
+      if (['lyr','rd','pr'].includes(d.tab)) S.tab = d.tab;
+    }
+  }
+  localStorage.setItem(KEY + ':probe', '1'); localStorage.removeItem(KEY + ':probe');
+} catch (e){ storeOK = false; }
+let saved = (() => { try { return !!localStorage.getItem(KEY); } catch(e){ return false; } })();
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function setSave(st){
+  const el = $('save');
+  el.textContent = st === 'saving' ? '保存中…' : st === 'na' ? 'このブラウザには保存できません(ページを閉じると入力が消えます)' : saved ? 'このブラウザに保存済み' : '入力内容はこのブラウザに保存されます';
+}
+function save(){
+  if (!storeOK){ setSave('na'); return; }
+  setSave('saving');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({v:1, text:S.text, colors:S.colors, showOrig:S.showOrig, colorOn:S.colorOn, tab:S.tab}));
+      saved = true; setSave('done');
+    } catch (e){ storeOK = false; setSave('na'); }
+  }, 350);
+}
+
+/* ========== 共通UI ========== */
+function applyColors(){
+  const r = document.documentElement.style;
+  for (const [k] of VLIST) r.setProperty('--c-' + k, S.colors[k]);
+}
+const MOON = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.6" fill="#B58E49"/><circle cx="11.6" cy="7" r="5.6" fill="#FFF8EE"/></svg>';
+function syncToggles(){
+  document.querySelectorAll('.tg').forEach(b => {
+    const on = !!S[b.dataset.key];
+    b.setAttribute('aria-checked', on);
+    b.innerHTML = '<span class="tt" aria-hidden="true">' + (on ? 'オン' : 'オフ') + '</span><span class="kn">' + MOON + '</span>';
+  });
+}
+function renderColorBtns(){
+  document.querySelectorAll('[data-cols]').forEach(g => {
+    g.innerHTML = VLIST.map(([k, c]) => '<button class="cb" type="button" data-col="' + k + '" style="color:' + S.colors[k] + '" aria-label="「' + c + '」の色を変更(現在 ' + S.colors[k] + ')">' + c + '</button>').join('');
+  });
+}
+let toastT = 0;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2200);
+}
+let lastFocus = null;
+function openSheet(html, onMount){
+  lastFocus = document.activeElement;
+  $('sheet').innerHTML = html;
+  $('ov').hidden = false;
+  if (onMount) onMount($('sheet'));
+  const f = $('sheet').querySelector('[data-autofocus]') || $('sheet').querySelector('button,input,textarea');
+  if (f) f.focus();
+}
+function closeSheet(){
+  $('ov').hidden = true; $('sheet').innerHTML = '';
+  if (lastFocus && document.body.contains(lastFocus)) lastFocus.focus();
+}
+$('ov').addEventListener('click', e => { if (e.target === $('ov')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ov').hidden) closeSheet(); });
+
+/* ========== タブ ========== */
+function setTab(t, focus){
+  S.tab = t;
+  document.querySelectorAll('.tab').forEach(b => {
+    const on = b.dataset.tab === t;
+    b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
+    if (on && focus) b.focus();
+  });
+  $('p-lyr').hidden = t !== 'lyr'; $('p-rd').hidden = t !== 'rd'; $('p-pr').hidden = t !== 'pr';
+  if (t === 'lyr' && document.activeElement !== $('lyr')) { $('lyr').value = S.text; grow(); }
+  if (t === 'rd') renderReading();
+  if (t === 'pr') renderPractice();
+  ['lyrMsg','rdMsg','insMsg'].forEach(id => $(id).textContent = '');
+  if (!booting) save();
+}
+function updateTabBadge(doc){
+  const b = $('t-rd'); const n = doc.missing.length;
+  b.innerHTML = '読みを入力' + (n ? '<span class="cnt" aria-label="未入力 ' + n + 'か所">' + n + '</span>' : '');
+}
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.tab); });
+document.querySelector('.tabs').addEventListener('keydown', e => {
+  const order = ['lyr','rd','pr']; let i = order.indexOf(S.tab);
+  if (e.key === 'ArrowRight'){ i = (i + 1) % 3; } else if (e.key === 'ArrowLeft'){ i = (i + 2) % 3; } else if (e.key === 'Home') i = 0; else if (e.key === 'End') i = 2; else return;
+  e.preventDefault(); setTab(order[i], true);
+});
+
+/* ========== 歌詞入力 ========== */
+const ta = $('lyr');
+function grow(){ ta.style.height = 'auto'; ta.style.height = Math.max(240, ta.scrollHeight + 4) + 'px'; }
+function rememberCaret(){ caret = ta.selectionStart; }
+ta.addEventListener('input', e => {
+  S.text = ta.value; grow(); rememberCaret();
+  $('lyrMsg').textContent = '';
+  if (!e.isComposing) updateTabBadge(parseDoc(S.text));
+  save();
+});
+ta.addEventListener('compositionend', () => { S.text = ta.value; updateTabBadge(parseDoc(S.text)); save(); });
+['keyup','click','select','focus'].forEach(ev => ta.addEventListener(ev, rememberCaret));
+ta.addEventListener('blur', rememberCaret);
+
+$('insParen').addEventListener('click', () => {
+  if (!S.text.trim()){ $('insMsg').className = 'msg bad'; $('insMsg').textContent = '先に歌詞を入力してください。'; return; }
+  const r = insertParens(S.text);
+  if (r.n){
+    const c = caret;
+    S.text = r.text; ta.value = S.text; grow();
+    $('insMsg').className = 'msg ok';
+    $('insMsg').textContent = r.n + 'か所に( )を追加しました。「読みを入力」で読みを入れられます。';
+    caret = null; save();
+  } else {
+    $('insMsg').className = 'msg ok';
+    $('insMsg').textContent = parseDoc(S.text).need.length ? 'すべての漢字に( )が付いています。' : '( )が必要な漢字はありません。';
+  }
+  updateTabBadge(parseDoc(S.text));
+});
+$('toRead').addEventListener('click', () => {
+  if (!S.text.trim()){ $('lyrMsg').textContent = '歌詞を入力してください。'; ta.focus(); return; }
+  setTab('rd'); window.scrollTo(0, 0);
+});
+
+/* ========== 見出し ========== */
+const HEAD_ALL = ['Aメロ','Bメロ','Cメロ','サビ','大サビ','ラスサビ'];
+document.querySelectorAll('[data-heads]').forEach(g => g.addEventListener('click', e => {
+  const b = e.target.closest('[data-h]'); if (!b) return;
+  if (b.dataset.h === '+') openHeadPanel(); else requestHeading(b.dataset.h);
+}));
+function openHeadPanel(){
+  openSheet('<h2 id="sheetT">見出しを追加</h2><p class="help">入れたい見出しを選んでください。</p>' +
+    '<div class="grid3">' + HEAD_ALL.map(h => '<button class="hbtn" type="button" data-pick="' + h + '">' + h + '</button>').join('') + '</div>' +
+    '<label class="lbl" for="hcus">任意の文字(Dメロなど)</label>' +
+    '<div class="field"><input type="text" id="hcus" maxlength="20" placeholder="例:Dメロ" autocomplete="off" aria-describedby="hErr"><button class="btn2 sm" type="button" id="hAdd">追加</button></div>' +
+    '<p class="msg bad" id="hErr" role="alert"></p>' +
+    '<div class="acts"><button class="btn2" type="button" data-close>キャンセル</button></div>', sh => {
+    sh.addEventListener('click', e => {
+      const p = e.target.closest('[data-pick]'); if (p){ closeSheet(); requestHeading(p.dataset.pick); return; }
+      if (e.target.closest('[data-close]')) closeSheet();
+    });
+    const add = () => {
+      const v = $('hcus').value.trim();
+      if (!v){ $('hErr').textContent = '見出しの文字を入力してください。'; $('hcus').setAttribute('aria-invalid', 'true'); return; }
+      if (/[【】\n]/.test(v)){ $('hErr').textContent = '【 】は使えません。文字だけを入力してください。'; $('hcus').setAttribute('aria-invalid', 'true'); return; }
+      closeSheet(); requestHeading(v);
+    };
+    $('hAdd').addEventListener('click', add);
+    $('hcus').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); add(); } });
+  });
+}
+function insertHeadingAt(k, label){
+  const lines = S.text === '' ? [] : S.text.split('\n');
+  lines.splice(Math.min(k, lines.length), 0, '【' + label + '】');
+  S.text = lines.join('\n');
+  ta.value = S.text; grow(); save();
+  toast('【' + label + '】を追加しました');
+}
+function requestHeading(label){
+  if (S.tab === 'lyr'){
+    if (!S.text.trim()){ insertHeadingAt(0, label); caret = ('【' + label + '】\n').length; return; }
+    if (caret != null){
+      const k = S.text.slice(0, caret).split('\n').length - 1;
+      insertHeadingAt(k, label);
+      const lines = S.text.split('\n'); let p = 0; for (let j = 0; j <= k; j++) p += lines[j].length + 1;
+      caret = p; try { ta.setSelectionRange(p, p); } catch(e){}
+      return;
+    }
+    chooseLine(label); return;
+  }
+  if (S.tab === 'pr' && sel != null){ insertHeadingAt(sel, label); sel = null; renderPractice(); return; }
+  chooseLine(label);
+}
+function chooseLine(label){
+  const doc = parseDoc(S.text);
+  const opts = doc.lines.filter(l => l.type !== 'empty').map(l => {
+    const txt = l.type === 'heading' ? '【' + l.label + '】' : l.orig;
+    return '<li><button type="button" data-k="' + l.k + '"><span class="no">' + (l.k + 1) + '行目</span>' + esc(txt) + '</button></li>';
+  }).join('');
+  openSheet('<h2 id="sheetT">「【' + esc(label) + '】」をどの行の前に入れますか</h2><p class="help">選んだ行のすぐ上に見出しが入ります。</p>' +
+    '<ul class="lines">' + opts + '<li><button type="button" data-k="end">いちばん最後に追加</button></li></ul>' +
+    '<div class="acts"><button class="btn2" type="button" data-close>キャンセル</button></div>', sh => {
+    sh.addEventListener('click', e => {
+      const b = e.target.closest('[data-k]');
+      if (b){ const k = b.dataset.k === 'end' ? Infinity : +b.dataset.k; closeSheet(); insertHeadingAt(k, label); sel = null; if (S.tab === 'pr') renderPractice(); return; }
+      if (e.target.closest('[data-close]')) closeSheet();
+    });
+  });
+}
+function confirmDeleteHeading(k, label){
+  openSheet('<h2 id="sheetT">見出し「' + esc(label) + '」</h2><p class="help">この見出しを削除します。歌詞の行はそのまま残ります。</p>' +
+    '<div class="acts"><button class="btn2" type="button" data-close data-autofocus>キャンセル</button><button class="btn2 danger" type="button" id="hDel">削除する</button></div>', sh => {
+    sh.querySelector('[data-close]').addEventListener('click', closeSheet);
+    $('hDel').addEventListener('click', () => {
+      const lines = S.text.split('\n'); if (RE_HEAD.test(lines[k] || '')) lines.splice(k, 1);
+      S.text = lines.join('\n'); ta.value = S.text; save(); closeSheet(); sel = null; renderPractice(); toast('見出しを削除しました');
+    });
+  });
+}
+
+/* ========== 読みを入力 ========== */
+function itemState(it){
+  if (it.kind === 'alpha') return it.status === 'ok' ? ['ok', '英語の読み(任意)'] : ['opt', '英語の読み(任意)・空ならそのまま表示'];
+  if (it.status === 'ok') return ['ok', '入力済み'];
+  if (it.status === 'invalid') return ['miss', 'ひらがな・カタカナで入力してください'];
+  return ['miss', '未入力'];
+}
+function renderRdHead(doc){
+  const total = doc.need.length, done = total - doc.missing.length;
+  let h = '<div class="prog"><span style="font-weight:700">読みの入力</span>';
+  if (!doc.hasText) h += '<span style="color:var(--sub)">歌詞がまだありません</span></div><button class="btn2" type="button" data-go="lyr">歌詞を入力する</button>';
+  else if (!total) h += '<span style="color:var(--gold);font-weight:700">漢字はありません</span></div><p class="help">読みは不要です。このまま母音に変換できます。</p>';
+  else {
+    h += '<span>' + done + ' / ' + total + ' 入力済み</span>' + (doc.missing.length ? '<span style="color:var(--err);font-weight:700">あと' + doc.missing.length + 'か所</span>' : '<span style="color:var(--gold);font-weight:700">すべて入力済み</span>') + '</div>';
+    h += '<div class="bar" aria-hidden="true"><i style="width:' + (done / total * 100) + '%"></i></div>';
+  }
+  $('rdHead').innerHTML = h;
+  $('nextMiss').hidden = !doc.missing.length;
+  $('toPractice').hidden = !doc.hasText;
+}
+function ctxHTML(it){
+  const l = it.line || '';
+  return esc(l.slice(0, it.o0)) + '<mark>' + esc(l.slice(it.o0, it.o1)) + '</mark>' + esc(l.slice(it.o1));
+}
+function renderPreview(doc){
+  const out = doc.lines.map(l => {
+    if (l.type === 'heading') return '<span class="hd">【' + esc(l.label) + '】</span>';
+    if (l.type === 'empty') return '';
+    return l.toks.map(t => {
+      if (t.t === 'txt') return esc(t.s);
+      const it = t.it;
+      if (it.kind === 'kanji' && it.status !== 'ok') return '<button type="button" class="mx" data-jump="' + it.i + '">' + esc(it.base) + (it.status === 'invalid' ? '(要修正)' : '(未入力)') + '</button>';
+      return esc(it.base) + (it.reading.trim() ? '<span class="rd">(' + esc(it.reading) + ')</span>' : '');
+    }).join('');
+  });
+  $('pv').innerHTML = out.join('\n') || '<span style="color:var(--sub)">歌詞がまだありません</span>';
+}
+function renderReading(){
+  const doc = parseDoc(S.text);
+  updateTabBadge(doc); renderRdHead(doc); renderPreview(doc);
+  $('items').innerHTML = doc.items.map(it => {
+    const [cls, st] = itemState(it);
+    return '<li class="it ' + cls + '" data-i="' + it.i + '">' +
+      '<span class="kj" id="kj' + it.i + '">' + esc(it.base) + '</span>' +
+      '<input type="text" inputmode="text" lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false" data-i="' + it.i + '" value="' + esc(it.reading) + '" placeholder="よみ" aria-labelledby="kj' + it.i + '" aria-describedby="st' + it.i + '"' + (cls === 'miss' ? ' aria-invalid="true"' : '') + '>' +
+      '<span class="ctx">' + ctxHTML(it) + '</span>' +
+      '<span class="st" id="st' + it.i + '">' + st + '</span></li>';
+  }).join('');
+}
+function setReading(i, val){
+  val = val.replace(/[()（）\r\n]/g, '');
+  const doc = parseDoc(S.text); const it = doc.items[i]; if (!it) return;
+  if (it.bare) S.text = S.text.slice(0, it.ins) + '(' + val + ')' + S.text.slice(it.ins);
+  else S.text = S.text.slice(0, it.rs) + val + S.text.slice(it.re);
+  if (document.activeElement !== ta) ta.value = S.text;
+  const d2 = parseDoc(S.text);
+  const n = d2.items[i];
+  const li = $('items').querySelector('li[data-i="' + i + '"]');
+  if (n && li){
+    const [cls, st] = itemState(n);
+    li.className = 'it ' + cls; li.querySelector('.st').textContent = st;
+    const inp = li.querySelector('input'); if (cls === 'miss') inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid');
+  }
+  updateTabBadge(d2); renderRdHead(d2); renderPreview(d2); $('rdMsg').textContent = '';
+  save();
+}
+$('items').addEventListener('input', e => { const t = e.target; if (t.matches('input[data-i]') && !e.isComposing) setReading(+t.dataset.i, t.value); });
+$('items').addEventListener('compositionend', e => { const t = e.target; if (t.matches('input[data-i]')) setReading(+t.dataset.i, t.value); });
+$('items').addEventListener('change', e => { const t = e.target; if (t.matches('input[data-i]')) setReading(+t.dataset.i, t.value); });
+$('items').addEventListener('focusin', e => { const t = e.target; if (t.matches('input')) setTimeout(() => t.scrollIntoView({block:'center', behavior:'auto'}), 250); });
+$('items').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing && e.target.matches('input[data-i]')){ e.preventDefault(); focusNextMiss(+e.target.dataset.i, true); }
+});
+function focusItem(i){ const inp = $('items').querySelector('input[data-i="' + i + '"]'); if (inp){ inp.focus(); inp.scrollIntoView({block:'center'}); } }
+function focusNextMiss(from, anyNext){
+  const doc = parseDoc(S.text);
+  const miss = doc.missing.map(x => x.i);
+  if (!miss.length){ if (anyNext){ const n = doc.items.find(x => x.i > from); if (n) focusItem(n.i); else $('toPractice').focus(); } return; }
+  const nx = miss.find(i => i > from); focusItem(nx != null ? nx : miss[0]);
+}
+$('nextMiss').addEventListener('click', () => {
+  const a = document.activeElement; const from = a && a.dataset && a.dataset.i != null ? +a.dataset.i : -1;
+  focusNextMiss(from);
+});
+$('pv').addEventListener('click', e => { const b = e.target.closest('[data-jump]'); if (b) focusItem(+b.dataset.jump); });
+$('rdHead').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) setTab(b.dataset.go); });
+$('toPractice').addEventListener('click', () => {
+  const doc = parseDoc(S.text);
+  if (!doc.hasText){ $('rdMsg').textContent = '歌詞を入力してください。'; return; }
+  if (doc.missing.length){
+    const inv = doc.missing.some(x => x.status === 'invalid');
+    $('rdMsg').textContent = 'あと' + doc.missing.length + 'か所、読みが' + (inv ? '未入力または要修正' : '未入力') + 'です。入力すると変換できます。';
+    focusItem(doc.missing[0].i); return;
+  }
+  setTab('pr'); window.scrollTo(0, 0);
+});
+
+/* ========== 練習する ========== */
+function renderPractice(){
+  const doc = parseDoc(S.text);
+  updateTabBadge(doc);
+  const res = $('res'), st = $('stTxt');
+  res.classList.toggle('hide-og', !S.showOrig);
+  res.classList.toggle('mono', !S.colorOn);
+  const ready = doc.hasText && !doc.missing.length;
+  $('copy').disabled = !ready;
+  document.querySelectorAll('#p-pr [data-heads] .hbtn').forEach(b => b.disabled = !doc.hasText);
+  $('selHint').hidden = !ready;
+  if (!doc.hasText){
+    st.textContent = '未入力'; st.className = 's bad';
+    res.innerHTML = '<div class="empty"><p>歌詞がまだありません。</p><p class="help">歌詞を貼り付けると、ここに母音が表示されます。</p><button class="btn2" type="button" data-go="lyr">歌詞を入力する</button></div>';
+    return;
+  }
+  if (doc.missing.length){
+    st.textContent = 'あと' + doc.missing.length + 'か所'; st.className = 's bad';
+    const chips = doc.missing.slice(0, 8).map(x => '<span class="chip">' + esc(x.base) + '</span>').join('') + (doc.missing.length > 8 ? '<span class="chip">ほか' + (doc.missing.length - 8) + 'か所</span>' : '');
+    res.innerHTML = '<div class="empty"><p style="font-weight:700;color:var(--err)">読みが未入力の箇所があります</p><div class="chips">' + chips + '</div><p class="help">読みを入れると母音に変換できます。</p><button class="btn2" type="button" data-go="rd">読みを入力へ戻る</button></div>';
+    return;
+  }
+  st.textContent = '確認済み'; st.className = 's';
+  if (sel != null && !doc.lines.some(l => l.k === sel && l.type === 'text')) sel = null;
+  res.innerHTML = doc.lines.map(l => {
+    if (l.type === 'heading') return '<button type="button" class="tag" data-hk="' + l.k + '" data-hl="' + esc(l.label) + '" aria-label="見出し ' + esc(l.label) + '(タップで削除)">' + esc(l.label) + '</button>';
+    if (l.type === 'empty') return '<div class="gap" aria-hidden="true"></div>';
+    const vw = lineVowels(l).map(x => x.v ? '<span class="v-' + x.v + '">' + esc(x.ch) + '</span>' : esc(x.ch)).join('');
+    return '<button type="button" class="pair" data-k="' + l.k + '" aria-pressed="' + (sel === l.k) + '"><span class="vw" lang="ja">' + vw + '</span><span class="og">' + esc(l.orig) + '</span></button>';
+  }).join('');
+  if (sel != null){
+    const l = doc.lines.find(x => x.k === sel);
+    $('selHint').textContent = '選択中:「' + (l ? l.orig.slice(0, 14) : '') + (l && l.orig.length > 14 ? '…' : '') + '」の前に見出しが入ります。もう一度タップで解除。';
+  } else $('selHint').textContent = '行をタップして選ぶと、その行の前に見出しが入ります。';
+}
+$('res').addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g){ setTab(g.dataset.go); return; }
+  const t = e.target.closest('[data-hk]'); if (t){ confirmDeleteHeading(+t.dataset.hk, t.dataset.hl); return; }
+  const p = e.target.closest('.pair'); if (p){ const k = +p.dataset.k; sel = sel === k ? null : k; renderPractice(); const n = $('res').querySelector('.pair[data-k="' + k + '"]'); if (n) n.focus(); }
+});
+$('stRow').addEventListener('click', () => setTab('rd'));
+
+/* トグル */
+document.addEventListener('click', e => {
+  const tg = e.target.closest('.tg'); const row = e.target.closest('.srow');
+  const key = tg ? tg.dataset.key : row ? row.dataset.row : null;
+  if (!key) return;
+  S[key] = !S[key]; syncToggles(); save();
+  if (S.tab === 'pr') renderPractice();
+});
+
+/* ========== 色設定 ========== */
+document.addEventListener('click', e => { const b = e.target.closest('[data-col]'); if (b) openColor(b.dataset.col); });
+function normHex(v){
+  const m = v.trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i); if (!m) return null;
+  let h = m[1]; if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  return '#' + h.toUpperCase();
+}
+function openColor(k){
+  const ch = VCH[k]; let draft = S.colors[k];
+  openSheet('<h2 id="sheetT">「' + ch + '」の色</h2><p class="help">色を選んで「決定」を押すと反映されます。</p>' +
+    '<div class="big" id="cPrev" style="color:' + draft + '">' + ch + ch + ch + '</div>' +
+    '<div class="pres" role="group" aria-label="よく使う色">' + PRESETS.map(c => '<button type="button" data-p="' + c + '" style="background:' + c + '" aria-label="' + c + '" aria-pressed="' + (c === draft) + '"></button>').join('') + '</div>' +
+    '<label class="lbl" for="cHex">色コード</label>' +
+    '<div class="field"><input class="swatch" type="color" id="cPick" value="' + draft + '" aria-label="カラーピッカーで選ぶ"><input type="text" id="cHex" value="' + draft + '" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="cErr"></div>' +
+    '<p class="msg bad" id="cErr" role="alert"></p>' +
+    '<button class="btn2" type="button" id="cDef">初期の色(' + DEF_COLORS[k] + ')に戻す</button>' +
+    '<div class="acts"><button class="btn2" type="button" data-close>キャンセル</button><button class="btn" type="button" id="cOk" style="margin-top:0;min-height:48px;font-size:16px">決定</button></div>', sh => {
+    const setDraft = (c, from) => {
+      draft = c; $('cPrev').style.color = c; $('cErr').textContent = ''; $('cHex').removeAttribute('aria-invalid');
+      if (from !== 'hex') $('cHex').value = c;
+      if (from !== 'pick') $('cPick').value = c;
+      sh.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === c));
+    };
+    sh.addEventListener('click', e => {
+      const p = e.target.closest('[data-p]'); if (p) setDraft(p.dataset.p);
+      if (e.target.closest('[data-close]')) closeSheet();
+    });
+    $('cPick').addEventListener('input', () => setDraft($('cPick').value.toUpperCase(), 'pick'));
+    $('cHex').addEventListener('input', () => { const h = normHex($('cHex').value); if (h) setDraft(h, 'hex'); });
+    $('cDef').addEventListener('click', () => setDraft(DEF_COLORS[k]));
+    $('cOk').addEventListener('click', () => {
+      const h = normHex($('cHex').value);
+      if (!h){ $('cErr').textContent = '色コードは #B84249 のように「#」と6桁の英数字で入力してください。'; $('cHex').setAttribute('aria-invalid', 'true'); $('cHex').focus(); return; }
+      S.colors[k] = h; applyColors(); renderColorBtns(); save(); closeSheet();
+      if (S.tab === 'pr') renderPractice();
+      toast('「' + ch + '」の色を変更しました');
+    });
+  });
+}
+
+/* ========== 歯車(表示設定) ========== */
+$('gear').addEventListener('click', openSettings);
+function openSettings(){
+  openSheet('<h2 id="sheetT">表示設定</h2>' +
+    '<div class="set" style="margin-top:12px">' +
+    '<div class="srow" data-row="showOrig"><span id="g-orig">元の歌詞</span><button class="tg" type="button" role="switch" data-key="showOrig" aria-labelledby="g-orig"></button></div>' +
+    '<div class="srow" data-row="colorOn"><span id="g-col">母音の色</span><button class="tg" type="button" role="switch" data-key="colorOn" aria-labelledby="g-col"></button></div></div>' +
+    '<span class="lbl" id="g-cols">色を変更</span><div class="cols" data-cols role="group" aria-labelledby="g-cols"></div>' +
+    '<button class="btn2" type="button" id="gReset">6色すべてを初期の色に戻す</button>' +
+    '<div id="gConf"></div>' +
+    '<div class="acts"><button class="btn2" type="button" data-close data-autofocus>閉じる</button></div>', sh => {
+    syncToggles(); renderColorBtns();
+    sh.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
+    $('gReset').addEventListener('click', () => {
+      $('gConf').innerHTML = '<p class="msg">6色を初期の色に戻しますか?</p><div class="acts" style="margin-top:8px"><button class="btn2" type="button" id="gNo">やめる</button><button class="btn2 danger" type="button" id="gYes">戻す</button></div>';
+      $('gNo').addEventListener('click', () => { $('gConf').innerHTML = ''; });
+      $('gYes').addEventListener('click', () => {
+        S.colors = {...DEF_COLORS}; applyColors(); renderColorBtns(); save(); $('gConf').innerHTML = '<p class="msg">初期の色に戻しました。</p>';
+        if (S.tab === 'pr') renderPractice();
+      });
+    });
+  });
+}
+
+/* ========== コピー ========== */
+$('copy').addEventListener('click', async () => {
+  const doc = parseDoc(S.text);
+  if (!doc.hasText || doc.missing.length) return;
+  const text = buildCopy(doc, S.showOrig);
+  let ok = false;
+  try { if (navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(text); ok = true; } } catch (e){ ok = false; }
+  if (!ok){
+    try {
+      const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+      ok = document.execCommand && document.execCommand('copy'); t.remove();
+    } catch (e){ ok = false; }
+  }
+  if (ok) toast('コピーしました');
+  else {
+    openSheet('<h2 id="sheetT">手動でコピーしてください</h2><p class="help">この端末では自動コピーが使えませんでした。下の文字を長押しして「すべてを選択」→「コピー」を選んでください。</p>' +
+      '<textarea class="fb" id="fbT" readonly></textarea><div class="acts"><button class="btn2" type="button" data-close>閉じる</button></div>', sh => {
+      $('fbT').value = text;
+      sh.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
+      setTimeout(() => { $('fbT').focus(); $('fbT').select(); }, 50);
+    });
+  }
+});
+
+/* ========== 歯車アイコン ========== */
+(() => {
+  const n = 8, R = 11.2, r = 8.6, c = 13, tw = 0.2, rw = 0.33; let d = '';
+  for (let k = 0; k < n; k++){
+    const a = k / n * Math.PI * 2 - Math.PI / 2;
+    const P = (rad, ang) => (c + rad * Math.cos(ang)).toFixed(2) + ' ' + (c + rad * Math.sin(ang)).toFixed(2);
+    d += (k ? 'L' : 'M') + P(r, a - rw) + 'L' + P(R, a - tw) + 'L' + P(R, a + tw) + 'L' + P(r, a + rw);
+    d += 'A' + r + ' ' + r + ' 0 0 1 ' + P(r, (k + 1) / n * Math.PI * 2 - Math.PI / 2 - rw);
+  }
+  $('gearPath').setAttribute('d', d + 'Z');
+})();
+
+/* ========== 起動 ========== */
+applyColors(); syncToggles(); renderColorBtns();
+ta.value = S.text; grow();
+setSave(storeOK ? 'done' : 'na');
+setTab(S.tab);
+booting = false;
+
+window.VowelTool = {toVowels:vowelText, parseDoc, insertParens, buildCopy, lineVowels};
+}
+</script>
+</body>
+</html>
